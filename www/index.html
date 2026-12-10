@@ -3890,7 +3890,7 @@ async function getPairings(mode) {
   try {
     var inputs = collectInputs(mode);
     var preferences = getPreferences() || null;
-    var response = await fetch('https://chateau-gustav-app.vercel.app/api/pair', {
+    var response = await authedFetch('https://chateau-gustav-app.vercel.app/api/pair', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ mode: mode, inputs: inputs, preferences: preferences })
@@ -4040,7 +4040,7 @@ function showDetailFor(isWine, title, dishLabel, why, inputs) {
         dishSummary: dishLabel, budget: inputs.budget } }
     : { mode: 'recipe', inputs: { dish: title, dishSummary: why || dishLabel } };
 
-  fetch('https://chateau-gustav-app.vercel.app/api/detail', {
+  authedFetch('https://chateau-gustav-app.vercel.app/api/detail', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(body)
@@ -4312,7 +4312,7 @@ async function getFridgePairings() {
   btn.disabled = true; loading.classList.add('visible');
   results.classList.remove('visible'); results.innerHTML = '';
   try {
-    var r = await fetch('https://chateau-gustav-app.vercel.app/api/pair', {
+    var r = await authedFetch('https://chateau-gustav-app.vercel.app/api/pair', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ mode: 'fridge', inputs: { wines: fridgeWines }, preferences: getPreferences() || null })
     });
@@ -4403,6 +4403,17 @@ function removeScanned(i, event) {
 // Signed-in users additionally get their scans backed up to Firestore
 // and pulled down on other devices — this is also what will let a
 // future server-side job check drinking windows across all wines.
+// Sends a request with the user's sign-in token when they're signed in.
+// Guests send no token. The server uses it to count free and paid usage.
+async function authedFetch(url, options) {
+  options = options || {};
+  var headers = Object.assign({}, options.headers || {});
+  var token = await getIdToken();
+  if (token) headers['Authorization'] = 'Bearer ' + token;
+  options.headers = headers;
+  return fetch(url, options);
+}
+
 async function getIdToken() {
   if (!window.Capacitor || !window.Capacitor.Plugins || !window.Capacitor.Plugins.FirebaseAuthentication) {
     return null;
@@ -5146,7 +5157,7 @@ async function submitRestaurant() {
   results.classList.remove('visible'); results.innerHTML = '';
   try {
     var prefs = getPreferences() || null;
-    var r = await fetch('https://chateau-gustav-app.vercel.app/api/restaurant', {
+    var r = await authedFetch('https://chateau-gustav-app.vercel.app/api/restaurant', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ imageData: restoImageData, mediaType: restoMediaType, dish: dish, preferences: prefs })
@@ -5509,7 +5520,7 @@ async function scanLabel() {
   results.innerHTML = '';
 
   try {
-    var response = await fetch('https://chateau-gustav-app.vercel.app/api/scan', {
+    var response = await authedFetch('https://chateau-gustav-app.vercel.app/api/scan', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ imageData: scannedImageData, mediaType: scannedMediaType })
@@ -5640,7 +5651,7 @@ function pairScannedWine(grape) {
     sweet: '', oak: ''
   };
 
-  fetch('https://chateau-gustav-app.vercel.app/api/pair', {
+  authedFetch('https://chateau-gustav-app.vercel.app/api/pair', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ mode: 'wine', inputs: inputs, preferences: getPreferences() || null })
@@ -6485,7 +6496,7 @@ async function sendMessage() {
 
   try {
     var prefs = getPreferences() || null;
-    var response = await fetch('https://chateau-gustav-app.vercel.app/api/chat', {
+    var response = await authedFetch('https://chateau-gustav-app.vercel.app/api/chat', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ messages: buildChatRequestMessages(), preferences: prefs })
