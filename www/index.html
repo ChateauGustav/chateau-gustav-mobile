@@ -424,6 +424,18 @@ input[type="range"] {
 /* Tappable recommendation titles and the detail sheet */
 .pairing-name.tappable { cursor: pointer; }
 .tap-chevron { color: var(--gold); margin-left: 6px; font-size: 1.1em; }
+.result-bottle { display: inline-block; vertical-align: middle; margin-right: 8px; }
+.history-section { margin: 28px 0 40px; }
+.history-head { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 10px; }
+.history-title { font-family: Georgia, serif; font-size: 1.1rem; color: var(--ink); }
+.history-clear { background: none; border: none; color: var(--dim); font-size: 0.82rem; cursor: pointer; padding: 0; }
+.history-item { display: flex; align-items: center; gap: 12px; background: var(--card-bg); border-radius: var(--radius); padding: 12px 14px; margin-bottom: 8px; cursor: pointer; }
+.history-icon { flex: 0 0 auto; width: 22px; display: flex; justify-content: center; }
+.history-plate { font-size: 1.1rem; }
+.history-body { flex: 1; min-width: 0; }
+.history-label { font-size: 0.95rem; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.history-meta { font-size: 0.78rem; color: var(--dim); margin-top: 2px; }
+.history-chevron { color: var(--gold); font-size: 1.1em; }
 .detail-overlay {
   position: fixed; inset: 0; z-index: 900;
   background: rgba(26,22,18,0.5);
@@ -3909,8 +3921,9 @@ async function getPairings(mode) {
 }
 
 // ── RENDER RESULTS ────────────────────────────────────────────────
-function renderResults(data, mode, inputs) {
+function renderResults(data, mode, inputs, fromHistory) {
   var results = document.getElementById(mode + '-results');
+  if (!fromHistory) addToHistory(mode, inputs, data);
   var pairings = data.pairings || [];
   var avoid = data.avoid || [];
   var note = data.sommelierNote || '';
@@ -3945,7 +3958,9 @@ function renderResults(data, mode, inputs) {
       '<div class="pairing-card-accent"></div>' +
       '<div class="pairing-card-inner">' +
         '<div class="pairing-top">' +
-          '<div><div class="pairing-name tappable" onclick="openDetail(' + i + ')">' + title + '<span class="tap-chevron">›</span></div>' +
+          '<div><div class="pairing-name tappable" onclick="openDetail(' + i + ')">' +
+          (mode === 'food' ? '<span class="result-bottle">' + wineIconSvg(wineStyle(p.wine, p.region), true) + '</span>' : '') +
+          title + '<span class="tap-chevron">›</span></div>' +
           (sub ? '<div class="pairing-region">' + sub + '</div>' : '') + '</div>' +
           '<div class="score-block"><div class="score-num">' + p.score + '%</div><div class="score-label">Match</div></div>' +
         '</div>' +
@@ -4011,8 +4026,96 @@ function openDetail(index) {
 function openSavedDetail(i) {
   var s = getSaved()[i];
   if (!s) return;
+  if (s.kind === 'scan') { openScanDetail(s.scan); return; }
   // Saved items keep the wine or dish name, the dish summary and the reason.
   showDetailFor(s.mode === 'food', s.title, s.dish || '', s.why || '', {});
+}
+
+// ── SAVED WINE SCANS ─────────────────────────────────────────────
+function scanKey(d) {
+  return [d.name || '', d.producer || '', d.vintage || ''].join('|').toLowerCase();
+}
+
+function isScanSaved(d) {
+  var key = scanKey(d);
+  return getSaved().some(function(s) { return s.kind === 'scan' && s.key === key; });
+}
+
+function toggleSaveScan() {
+  triggerHaptic();
+  var d = lastScanData;
+  if (!d) return;
+  var key = scanKey(d);
+  var saved = getSaved();
+  var idx = saved.findIndex(function(s) { return s.kind === 'scan' && s.key === key; });
+  if (idx === -1) {
+    saved.unshift({ kind: 'scan', key: key, title: d.name || 'Unknown wine', sub: d.producer || '', savedAt: Date.now(), scan: d });
+  } else {
+    saved.splice(idx, 1);
+  }
+  setSaved(saved);
+  updateSavedBadge();
+  var btn = document.getElementById('save-scan-btn');
+  if (btn) {
+    btn.classList.toggle('saved', idx === -1);
+    btn.textContent = idx === -1 ? '♥ Saved' : '♡ Save wine';
+  }
+}
+
+function renderSavedScan(s, i) {
+  var d = s.scan || {};
+  var pills = [d.vintage, d.style, d.region].filter(Boolean).map(function(p) {
+    return '<span class="saved-attr-pill">' + escapeHtml(String(p)) + '</span>';
+  }).join('');
+  return '<div class="saved-item" id="saved-card-' + i + '" onclick="toggleSavedCard(' + i + ')">' +
+    '<div class="saved-item-top">' +
+      '<div class="saved-wine-name tappable" onclick="event.stopPropagation(); openSavedDetail(' + i + ')">' + escapeHtml(s.title || '') + '<span class="tap-chevron">›</span></div>' +
+    '</div>' +
+    (s.sub ? '<div class="saved-dish">' + escapeHtml(s.sub) + '</div>' : '') +
+    '<div class="saved-dish" style="color:var(--dim);margin-top:1px;">Wine scan</div>' +
+    '<div class="saved-expand-hint">Tap to see details →</div>' +
+    '<div class="saved-detail">' +
+      '<div class="saved-full-why">' + escapeHtml(d.tastingNotes || '') + '</div>' +
+      (pills ? '<div class="saved-attrs">' + pills + '</div>' : '') +
+      '<button class="saved-remove" onclick="event.stopPropagation(); removeSaved(' + i + ')">Remove</button>' +
+    '</div>' +
+  '</div>';
+}
+
+function openScanDetail(d) {
+  d = d || {};
+  var overlay = document.createElement('div');
+  overlay.className = 'detail-overlay';
+  overlay.id = 'detail-overlay';
+  overlay.onclick = function(e) { if (e.target === overlay) closeDetail(); };
+  var meta = [d.producer, d.vintage, d.region].filter(Boolean).join(' · ');
+  var html = '<div class="detail-sheet">' +
+    '<button class="detail-close" onclick="closeDetail()" aria-label="Close">×</button>' +
+    '<div class="detail-title">' + escapeHtml(d.name || 'Unknown wine') + '</div>' +
+    (meta ? '<div class="detail-meta">' + escapeHtml(meta) + '</div>' : '');
+  if (d.grape || d.appellation) {
+    html += '<div class="detail-section-label">Varietal &amp; origin</div><div>' +
+      escapeHtml([d.grape, d.appellation].filter(Boolean).join(' · ')) + '</div>';
+  }
+  if (d.tastingNotes) {
+    html += '<div class="detail-section-label">Tasting notes</div><div>' + escapeHtml(d.tastingNotes) + '</div>';
+  }
+  if (d.serveTemp || d.decant) {
+    html += '<div class="detail-section-label">Serving</div><div>' +
+      escapeHtml([d.serveTemp ? formatTemp(d.serveTemp) : '', d.decant ? 'Decant: ' + d.decant : ''].filter(Boolean).join(' · ')) + '</div>';
+  }
+  if (d.drinkingWindow || d.peakDate) {
+    html += '<div class="detail-section-label">When to drink</div><div>' +
+      escapeHtml([d.drinkingWindow, d.peakDate ? 'Peak: ' + d.peakDate : ''].filter(Boolean).join(' · ')) + '</div>';
+  }
+  if (d.pairings && d.pairings.length) {
+    html += '<div class="detail-section-label">Pairs well with</div><ul class="detail-list">' +
+      d.pairings.map(function(p) { return '<li>' + escapeHtml(String(p)) + '</li>'; }).join('') + '</ul>';
+  }
+  if (d.agingAdvice) html += '<div class="detail-note">' + escapeHtml(d.agingAdvice) + '</div>';
+  html += '</div>';
+  overlay.innerHTML = html;
+  document.body.appendChild(overlay);
 }
 
 function showDetailFor(isWine, title, dishLabel, why, inputs) {
@@ -4121,13 +4224,14 @@ function wineStyle(name, region) {
   return 'red';
 }
 
-function wineIconSvg(style) {
+function wineIconSvg(style, small) {
   var colors = { red: '#7c2d3e', white: '#d9c77a', rose: '#e8a1a8', sparkling: '#e9e2c6' };
   var fill = colors[style] || colors.red;
   var fizz = style === 'sparkling'
     ? '<circle cx="12" cy="11" r="1" fill="#b8933a"/><circle cx="14" cy="13" r="0.8" fill="#b8933a"/><circle cx="11" cy="15" r="0.8" fill="#b8933a"/>'
     : '';
-  return '<svg viewBox="0 0 24 40" width="28" height="46" aria-label="' + style + ' wine" role="img">' +
+  var w = small ? 14 : 28, h = small ? 24 : 46;
+  return '<svg viewBox="0 0 24 40" width="' + w + '" height="' + h + '" aria-label="' + style + ' wine" role="img">' +
     '<path d="M9 1h6v8c0 1.5 1 2.5 2 4v22a3 3 0 0 1-3 3H10a3 3 0 0 1-3-3V13c1-1.5 2-2.5 2-4z" fill="' + fill + '" stroke="#b8933a" stroke-width="0.8"/>' +
     '<rect x="8.5" y="22" width="7" height="8" rx="1" fill="#f8f4ee" opacity="0.85"/>' +
     fizz + '</svg>';
@@ -4172,7 +4276,71 @@ function updateSavedBadge() {
   icon.textContent = count > 0 ? '♥' : '♡';
 }
 
+// ── SEARCH HISTORY (food and wine pairing searches, kept on this phone) ──
+var HISTORY_MAX = 20;
+
+function getHistory() {
+  try { return JSON.parse(localStorage.getItem('cg_history') || '[]'); } catch(e) { return []; }
+}
+function setHistory(arr) {
+  try { localStorage.setItem('cg_history', JSON.stringify(arr)); } catch(e) {}
+}
+
+function historyLabel(mode, inputs) {
+  inputs = inputs || {};
+  if (mode === 'wine') return [inputs.grape, inputs.region].filter(Boolean).join(', ') || 'Wine';
+  return [inputs.cut, inputs.protein, inputs.sauce].filter(Boolean).join(', ') || inputs.dish || 'Dish';
+}
+
+function addToHistory(mode, inputs, data) {
+  if (!data || !data.pairings) return;
+  var label = historyLabel(mode, inputs);
+  var hist = getHistory().filter(function(h) { return !(h.mode === mode && h.label === label); });
+  hist.unshift({ mode: mode, label: label, ts: Date.now(), inputs: inputs || {}, data: data });
+  setHistory(hist.slice(0, HISTORY_MAX));
+}
+
+function openHistoryItem(i) {
+  var h = getHistory()[i];
+  if (!h) return;
+  setTab(h.mode === 'wine' ? 'wine' : 'food');
+  var form = document.getElementById(h.mode + '-form');
+  if (form) form.style.display = 'none';
+  renderResults(h.data, h.mode, h.inputs, true);
+}
+
+function clearHistory() {
+  triggerHaptic();
+  setHistory([]);
+  renderSaved();
+}
+
+function renderHistorySection() {
+  var hist = getHistory();
+  if (!hist.length) return '';
+  var rows = hist.map(function(h, i) {
+    var icon = h.mode === 'wine'
+      ? wineIconSvg(wineStyle(h.inputs && h.inputs.grape, h.inputs && h.inputs.region), true)
+      : '<span class="history-plate">🍽️</span>';
+    var date = new Date(h.ts).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+    return '<div class="history-item" onclick="openHistoryItem(' + i + ')">' +
+      '<div class="history-icon">' + icon + '</div>' +
+      '<div class="history-body"><div class="history-label">' + escapeHtml(h.label) + '</div>' +
+      '<div class="history-meta">' + (h.mode === 'wine' ? 'Wine' : 'Food') + ' · ' + date + '</div></div>' +
+      '<span class="history-chevron">›</span></div>';
+  }).join('');
+  return '<div class="history-section"><div class="history-head">' +
+    '<div class="history-title">Recent searches</div>' +
+    '<button class="history-clear" onclick="clearHistory()">Clear</button></div>' + rows + '</div>';
+}
+
 function renderSaved() {
+  renderSavedItems();
+  var list = document.getElementById('saved-list');
+  list.innerHTML += renderHistorySection();
+}
+
+function renderSavedItems() {
   var list = document.getElementById('saved-list');
   var saved = getSaved();
   if (saved.length === 0) {
@@ -4182,6 +4350,7 @@ function renderSaved() {
     return;
   }
   list.innerHTML = saved.map(function(s, i) {
+    if (s.kind === 'scan') return renderSavedScan(s, i);
     var attrs = (s.attributes || []).map(function(a) {
       var aEsc = a.replace(/'/g, "\\'");
       return '<span class="saved-attr-pill" onclick="event.stopPropagation();showTermDef(\'' + aEsc + '\',event)">' + a + '</span>';
@@ -4574,6 +4743,7 @@ function renderSavedSubpanel() {
     return;
   }
   list.innerHTML = saved.map(function(s, i) {
+    if (s.kind === 'scan') return renderSavedScan(s, i);
     var attrs = (s.attributes || []).map(function(a) {
       var aEsc = a.replace(/'/g, "\\'");
       return '<span class="saved-attr-pill" onclick="event.stopPropagation();showTermDef(\'' + aEsc + '\',event)">' + a + '</span>';
@@ -5609,6 +5779,8 @@ function renderScanResults(data) {
     html += '<button class="pair-this-btn" onclick="pairScannedWine(\'' + grape.replace(/'/g, "\\'") + '\')">Find food pairings for this wine →</button>';
   }
 
+  html += '<button class="save-btn" id="save-scan-btn" onclick="toggleSaveScan()" style="margin-top:12px;">' +
+    (isScanSaved(data) ? '♥ Saved' : '♡ Save wine') + '</button>';
   html += '<button class="scan-again-btn" onclick="resetScan()">Scan another label</button>';
 
   results.innerHTML = html;
