@@ -6332,6 +6332,7 @@ function applySignedInUser(user) {
     photoUrl: user.photoUrl || ''
   };
   setAuthUser(authUser);
+  syncPurchasesUser();
 
   var prefs = getPreferences() || {};
   if (authUser.name) prefs.name = authUser.name;
@@ -6492,6 +6493,7 @@ async function signOutUser() {
       await window.Capacitor.Plugins.FirebaseAuthentication.signOut();
     }
   } catch (e) {}
+  logOutPurchases();
   clearAuthUser();
 
   // Strip the name/email that came from the Google account — anything
@@ -6928,17 +6930,121 @@ function closeGlossary() {
 }
 
 // ── Gustav Plus paywall ──────────────────────────────────────────
-// Store product IDs. Purchases stay disabled until the in-app purchase
-// plugin is connected, so nothing can be charged from this build yet.
+// Subscriptions run through RevenueCat, which talks to the App Store and
+// Google Play. RevenueCat's user ID is the Firebase UID, so the server can
+// match a purchase to an account. Purchases stay off until the keys below
+// are filled in from the RevenueCat dashboard.
+var RC_API_KEYS = {
+  ios: 'REPLACE_WITH_REVENUECAT_IOS_KEY',
+  android: 'REPLACE_WITH_REVENUECAT_ANDROID_KEY'
+};
+var RC_ENTITLEMENT = 'plus';
 var GUSTAV_PLANS = {
-  annual: { id: 'com.chateaugustav.pairing.plus.annual', cta: 'Join for $47.90/year' },
-  monthly: { id: 'com.chateaugustav.pairing.plus.monthly', cta: 'Join for $4.99/month' }
+  annual: { packageType: 'ANNUAL', cta: 'Join for $47.90/year', fallbackPrice: '$47.90/year' },
+  monthly: { packageType: 'MONTHLY', cta: 'Join for $4.99/month', fallbackPrice: '$4.99/month' }
 };
 var selectedPlan = 'annual';
+var rcState = { configured: false, appUserID: null, packages: null, isPlus: false };
+
+function nativePurchases() {
+  var cap = window.Capacitor;
+  if (!cap || !cap.isNativePlatform || !cap.isNativePlatform()) return null;
+  return (cap.Plugins && cap.Plugins.Purchases) || null;
+}
+
+function rcApiKey() {
+  var cap = window.Capacitor;
+  var platform = cap && cap.getPlatform ? cap.getPlatform() : '';
+  var key = RC_API_KEYS[platform];
+  return key && key.indexOf('REPLACE_') !== 0 ? key : null;
+}
+
+function purchasesReady() {
+  return !!(nativePurchases() && rcApiKey());
+}
+
+// Ties RevenueCat to the signed-in Firebase user. Safe to call repeatedly.
+async function syncPurchasesUser() {
+  var Purchases = nativePurchases();
+  var key = rcApiKey();
+  if (!Purchases || !key) return;
+  var user = getAuthUser();
+  var uid = user && user.uid ? user.uid : null;
+  try {
+    if (!rcState.configured) {
+      await Purchases.configure({ apiKey: key, appUserID: uid });
+      rcState.configured = true;
+    } else if (uid && uid !== rcState.appUserID) {
+      await Purchases.logIn({ appUserID: uid });
+    }
+    rcState.appUserID = uid;
+    await refreshPlusStatus();
+  } catch (e) {
+    console.error('RevenueCat sync failed:', e);
+  }
+}
+
+// Called on sign-out so the next person on this device starts clean.
+async function logOutPurchases() {
+  var Purchases = nativePurchases();
+  rcState.isPlus = false;
+  rcState.appUserID = null;
+  if (!Purchases || !rcState.configured) return;
+  try { await Purchases.logOut(); } catch (e) {}
+}
+
+function hasPlusEntitlement(customerInfo) {
+  return !!(customerInfo && customerInfo.entitlements &&
+    customerInfo.entitlements.active && customerInfo.entitlements.active[RC_ENTITLEMENT]);
+}
+
+async function refreshPlusStatus() {
+  var Purchases = nativePurchases();
+  if (!Purchases || !rcState.configured) return false;
+  var result = await Purchases.getCustomerInfo();
+  rcState.isPlus = hasPlusEntitlement(result.customerInfo);
+  return rcState.isPlus;
+}
+
+function findPackage(key) {
+  if (!rcState.packages) return null;
+  var wanted = GUSTAV_PLANS[key].packageType;
+  for (var i = 0; i < rcState.packages.length; i++) {
+    if (rcState.packages[i].packageType === wanted) return rcState.packages[i];
+  }
+  return null;
+}
+
+// Replaces the fallback prices with the prices the store reports, so the
+// paywall always shows what the customer will actually be charged.
+async function loadPaywallPlans() {
+  var Purchases = nativePurchases();
+  if (!Purchases || !rcState.configured) return;
+  try {
+    var offerings = await Purchases.getOfferings();
+    var current = offerings && offerings.current;
+    rcState.packages = current ? current.availablePackages : null;
+    ['annual', 'monthly'].forEach(function(key) {
+      var pkg = findPackage(key);
+      if (!pkg || !pkg.product || !pkg.product.priceString) return;
+      var suffix = key === 'annual' ? '/year' : '/month';
+      var label = pkg.product.priceString + suffix;
+      GUSTAV_PLANS[key].cta = 'Join for ' + label;
+      var priceEl = document.getElementById('price-' + key);
+      if (priceEl) priceEl.textContent = label;
+    });
+    document.getElementById('paywall-cta').textContent = GUSTAV_PLANS[selectedPlan].cta;
+  } catch (e) {
+    console.error('Could not load plans:', e);
+  }
+}
 
 function openPaywall() {
   document.getElementById('paywall').classList.add('open');
   document.getElementById('paywall-status').textContent = '';
+  if (purchasesReady()) {
+    syncPurchasesUser().then(loadPaywallPlans);
+  }
 }
 
 function closePaywall() {
@@ -6953,28 +7059,62 @@ function selectPlan(key) {
   document.getElementById('paywall-status').textContent = '';
 }
 
-function purchasesReady() {
-  var cap = window.Capacitor;
-  return !!(cap && cap.Plugins && cap.Plugins.Purchases);
-}
-
-function purchaseSelectedPlan() {
+async function purchaseSelectedPlan() {
   var status = document.getElementById('paywall-status');
+  var cta = document.getElementById('paywall-cta');
   if (!purchasesReady()) {
-    status.textContent = 'Subscriptions are not available yet.';
+    status.textContent = 'Subscriptions are not available in this build yet.';
     return;
   }
-  // Wired up with the in-app purchase plugin in the next step.
+  var user = getAuthUser();
+  if (!user || !user.uid) {
+    status.textContent = 'Sign in first, so your subscription stays with your account.';
+    return;
+  }
+  if (!rcState.packages) await loadPaywallPlans();
+  var pkg = findPackage(selectedPlan);
+  if (!pkg) {
+    status.textContent = 'This plan is not available right now. Please try again later.';
+    return;
+  }
+  cta.disabled = true;
   status.textContent = 'Starting purchase…';
+  try {
+    var result = await nativePurchases().purchasePackage({ aPackage: pkg });
+    rcState.isPlus = hasPlusEntitlement(result.customerInfo);
+    if (rcState.isPlus) {
+      status.textContent = 'Welcome to Gustav Plus.';
+      setTimeout(closePaywall, 900);
+    } else {
+      status.textContent = 'Purchase complete. It can take a moment to show up.';
+    }
+  } catch (e) {
+    if (e && (e.userCancelled || e.code === 1)) {
+      status.textContent = '';
+    } else {
+      status.textContent = 'The purchase did not go through. Please try again.';
+    }
+  } finally {
+    cta.disabled = false;
+  }
 }
 
-function restorePurchases() {
+async function restorePurchases() {
   var status = document.getElementById('paywall-status');
   if (!purchasesReady()) {
     status.textContent = 'Nothing to restore yet.';
     return;
   }
   status.textContent = 'Restoring purchases…';
+  try {
+    var result = await nativePurchases().restorePurchases();
+    rcState.isPlus = hasPlusEntitlement(result.customerInfo);
+    status.textContent = rcState.isPlus
+      ? 'Gustav Plus restored.'
+      : 'No active subscription found for this account.';
+  } catch (e) {
+    status.textContent = 'Restore did not work. Please try again.';
+  }
 }
 </script>
 <div class="paywall-overlay" id="paywall" role="dialog" aria-modal="true" aria-label="Gustav Plus">
@@ -6994,14 +7134,14 @@ function restorePurchases() {
   <button class="paywall-plan selected" id="plan-annual" onclick="selectPlan('annual')">
     <div>
       <div class="paywall-plan-name">Annual <span class="paywall-badge">Save 20%</span></div>
-      <div class="paywall-plan-price">$47.90/year ($3.99/month)</div>
+      <div class="paywall-plan-price" id="price-annual">$47.90/year ($3.99/month)</div>
     </div>
     <div class="paywall-radio"></div>
   </button>
   <button class="paywall-plan" id="plan-monthly" onclick="selectPlan('monthly')">
     <div>
       <div class="paywall-plan-name">Monthly</div>
-      <div class="paywall-plan-price">$4.99/month</div>
+      <div class="paywall-plan-price" id="price-monthly">$4.99/month</div>
     </div>
     <div class="paywall-radio"></div>
   </button>
