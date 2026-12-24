@@ -1900,6 +1900,84 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--gold); outline-
   color: var(--gold);
   margin-bottom: 8px;
 }
+.resto-menu-status {
+  margin-top: 10px;
+  font-size: 0.82rem;
+  color: var(--dim);
+  line-height: 1.5;
+}
+.resto-menu-dishes {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 12px;
+}
+.resto-menu-dish {
+  width: 100%;
+  text-align: left;
+  background: var(--card-bg);
+  border: 1px solid var(--mist);
+  border-radius: var(--radius);
+  padding: 10px 14px;
+  font-family: 'DM Sans', sans-serif;
+  color: var(--ink);
+  cursor: pointer;
+}
+.resto-menu-dish.selected { border-color: var(--gold); }
+.resto-menu-dish-name { font-size: 0.9rem; font-weight: 500; }
+.resto-menu-dish-desc { font-size: 0.75rem; color: var(--dim); margin-top: 3px; line-height: 1.4; }
+.resto-booking-card {
+  background: var(--card-bg);
+  border: 1px solid var(--mist);
+  border-radius: var(--radius);
+  padding: 18px 16px;
+}
+.resto-booking-title {
+  font-family: 'Cormorant Garamond', serif;
+  font-size: 1.3rem;
+  color: var(--ink);
+}
+.resto-booking-sub {
+  font-size: 0.8rem;
+  color: var(--dim);
+  line-height: 1.5;
+  margin: 4px 0 14px;
+}
+.resto-booking-field { margin-bottom: 10px; }
+.resto-booking-field label {
+  display: block;
+  font-size: 0.68rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--gold);
+  margin-bottom: 4px;
+}
+.resto-booking-field input,
+.resto-booking-field select,
+.resto-booking-field textarea {
+  width: 100%;
+  background: var(--bg, transparent);
+  border: 1px solid var(--mist);
+  border-radius: var(--radius);
+  padding: 10px 12px;
+  font-family: 'DM Sans', sans-serif;
+  font-size: 0.88rem;
+  color: var(--ink);
+  box-sizing: border-box;
+  -webkit-appearance: none;
+  outline: none;
+}
+.resto-booking-field input:focus,
+.resto-booking-field select:focus,
+.resto-booking-field textarea:focus { border-color: var(--gold); }
+.resto-booking-status {
+  font-size: 0.85rem;
+  line-height: 1.5;
+  margin: 6px 0 10px;
+  color: var(--ink);
+}
+.resto-booking-status.error { color: var(--rouge); }
+.resto-booking-status.success { color: var(--gold); }
 .resto-rec-card {
   background: var(--card-bg);
   border: 1px solid var(--mist);
@@ -3010,13 +3088,28 @@ input, textarea, select { font-size: 16px !important; }
     <div id="menu-restaurant-view">
       <div class="scan-header">
         <div class="scan-title">Restaurant mode</div>
-        <div class="scan-sub">Photograph the wine list, describe your dish, and Gustav will recommend specific bottles from that list.</div>
+        <div class="scan-sub">Photograph the food menu to pick a dish, then add the wine list to get bottles from it. Or skip the wine list for general pairings.</div>
       </div>
 
+      <input type="file" id="menu-file-input" accept="image/*" capture="environment" />
       <input type="file" id="resto-file-input" accept="image/*" capture="environment" />
 
       <div style="padding:0 16px 12px;">
-        <div class="resto-step-label">① Photograph the wine list</div>
+        <div class="resto-step-label">① Photograph the food menu (optional)</div>
+        <div class="camera-area" id="menu-camera-area" onclick="triggerMenuCamera()">
+          <div class="camera-placeholder" id="menu-placeholder">
+            <div class="camera-icon">🍽️</div>
+            <div class="camera-prompt"><strong>Tap to photograph the food menu</strong><br>We'll list the dishes so you can pick one</div>
+          </div>
+          <img class="photo-preview" id="menu-preview" alt="Food menu photo" />
+          <div class="retake-overlay" id="menu-retake">Tap to retake</div>
+        </div>
+        <div id="menu-status" class="resto-menu-status" style="display:none;"></div>
+        <div id="menu-dishes" class="resto-menu-dishes"></div>
+      </div>
+
+      <div style="padding:0 16px 12px;">
+        <div class="resto-step-label">② Photograph the wine list (optional)</div>
         <div class="camera-area" id="resto-camera-area" onclick="triggerRestoCamera()">
           <div class="camera-placeholder" id="resto-placeholder">
             <div class="camera-icon">📋</div>
@@ -3028,7 +3121,7 @@ input, textarea, select { font-size: 16px !important; }
       </div>
 
       <div id="resto-dish-section" style="display:none; padding:0 16px 12px;">
-        <div class="resto-step-label">② What are you ordering?</div>
+        <div class="resto-step-label">③ What are you ordering?</div>
         <div class="row-field" style="margin-bottom:8px;">
           <div class="row-dot"></div>
           <div class="row-text">
@@ -3057,12 +3150,40 @@ input, textarea, select { font-size: 16px !important; }
           <div style="font-size:0.68rem;color:var(--dim);margin-top:4px;padding-left:2px;">If filled, this overrides the dropdowns above.</div>
         </div>
         <div style="margin-top:14px;">
-          <button class="cta-btn" id="resto-submit" onclick="submitRestaurant()">Find wines on this list →</button>
+          <button class="cta-btn" id="resto-submit" onclick="submitRestaurant()">Find wines →</button>
         </div>
       </div>
 
-      <div class="loading-state" id="resto-loading"><div class="loading-text">Reading the wine list…</div></div>
+      <div class="loading-state" id="resto-loading"><div class="loading-text">Reading…</div></div>
       <div class="scan-results" id="resto-results"></div>
+
+      <!-- ── PRIVATE TASTING BOOKING ── -->
+      <div style="padding:8px 16px 24px;">
+        <div class="resto-booking-card">
+          <div class="resto-booking-title">Book a private tasting</div>
+          <div class="resto-booking-sub">Tell us where you'd like to taste and we'll reach out to plan it. No payment in the app.</div>
+
+          <div class="resto-booking-field"><label for="booking-name">Name</label>
+            <input id="booking-name" type="text" autocomplete="name" maxlength="100" /></div>
+          <div class="resto-booking-field"><label for="booking-email">Email</label>
+            <input id="booking-email" type="email" autocomplete="email" maxlength="200" /></div>
+          <div class="resto-booking-field"><label for="booking-phone">Phone (optional)</label>
+            <input id="booking-phone" type="tel" autocomplete="tel" maxlength="40" /></div>
+          <div class="resto-booking-field"><label for="booking-city">City</label>
+            <select id="booking-city">
+              <option>Dallas</option><option>Austin</option><option>Houston</option><option>Other</option>
+            </select></div>
+          <div class="resto-booking-field"><label for="booking-date">Preferred date (optional)</label>
+            <input id="booking-date" type="text" maxlength="60" placeholder="e.g. Sat, Jan 17 evening" /></div>
+          <div class="resto-booking-field"><label for="booking-group">Group size</label>
+            <input id="booking-group" type="number" min="1" max="20" value="2" /></div>
+          <div class="resto-booking-field"><label for="booking-note">Anything we should know?</label>
+            <textarea id="booking-note" rows="3" maxlength="1000" placeholder="Occasion, favorite styles, dietary needs…"></textarea></div>
+
+          <div id="booking-status" class="resto-booking-status" style="display:none;"></div>
+          <button class="cta-btn" id="booking-submit" onclick="submitBooking()">Request a tasting →</button>
+        </div>
+      </div>
     </div>
 
     <!-- ── MULTI-COURSE MODE ── -->
@@ -5247,6 +5368,239 @@ function saveCurrentMenu() {
 var restoImageData = null;
 var restoMediaType = null;
 
+// ── FOOD MENU (optional first step in Restaurant mode) ────────────
+var menuImageData = null;
+var menuMediaType = null;
+
+function restoEsc(s) {
+  return String(s == null ? '' : s).replace(/[&<>"']/g, function(c) {
+    return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+  });
+}
+
+function triggerMenuCamera() {
+  captureNativeCamera(function(base64, mediaType) {
+    handleMenuImage(base64, mediaType);
+  }, 'menu-file-input', 'CAMERA', 'restaurant');
+}
+
+function compressToJpeg(base64Data, mediaType, callback) {
+  var rawBase64 = base64Data.indexOf(',') !== -1 ? base64Data.split(',')[1] : base64Data;
+  var img = new Image();
+  img.onload = function() {
+    var maxDim = 1600;
+    var w = img.width, h = img.height;
+    if (w > maxDim || h > maxDim) {
+      if (w > h) { h = Math.round(h * maxDim / w); w = maxDim; }
+      else { w = Math.round(w * maxDim / h); h = maxDim; }
+    }
+    var canvas = document.createElement('canvas');
+    canvas.width = w; canvas.height = h;
+    canvas.getContext('2d').drawImage(img, 0, 0, w, h);
+    var dataUrl = canvas.toDataURL('image/jpeg', 0.92);
+    callback(dataUrl, dataUrl.split(',')[1]);
+  };
+  img.src = 'data:' + (mediaType || 'image/jpeg') + ';base64,' + rawBase64;
+}
+
+function handleMenuImage(base64Data, mediaType) {
+  compressToJpeg(base64Data, mediaType, function(dataUrl, raw) {
+    menuImageData = raw;
+    menuMediaType = 'image/jpeg';
+    var preview = document.getElementById('menu-preview');
+    preview.src = dataUrl;
+    preview.classList.add('visible');
+    document.getElementById('menu-placeholder').style.display = 'none';
+    document.getElementById('menu-retake').classList.add('visible');
+    document.getElementById('menu-camera-area').classList.add('has-photo');
+    document.getElementById('resto-dish-section').style.display = 'block';
+    readFoodMenu();
+  });
+}
+
+document.getElementById('menu-file-input').addEventListener('change', function(e) {
+  var file = e.target.files && e.target.files[0];
+  if (!file) return;
+  try { localStorage.removeItem('cg_camera_pending'); } catch(err) {}
+  var reader = new FileReader();
+  reader.onload = function(ev) { handleMenuImage(ev.target.result, file.type); };
+  reader.readAsDataURL(file);
+  e.target.value = '';
+});
+
+async function readFoodMenu() {
+  var status = document.getElementById('menu-status');
+  var dishesEl = document.getElementById('menu-dishes');
+  status.style.display = 'block';
+  status.textContent = 'Reading the menu…';
+  dishesEl.innerHTML = '';
+  try {
+    var r = await fetch('https://chateau-gustav-app.vercel.app/api/menu', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ imageData: menuImageData, mediaType: menuMediaType })
+    });
+    if (!r.ok) throw new Error('failed');
+    var data = await r.json();
+    if (!data.found || !(data.dishes || []).length) {
+      status.textContent = data.message || "Couldn't read the menu clearly. Try a well-lit photo, or type your dish below.";
+      return;
+    }
+    status.style.display = 'none';
+    data.dishes.forEach(function(d) {
+      var btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'resto-menu-dish';
+      var label = document.createElement('div');
+      label.className = 'resto-menu-dish-name';
+      label.textContent = d.name;
+      btn.appendChild(label);
+      if (d.description) {
+        var desc = document.createElement('div');
+        desc.className = 'resto-menu-dish-desc';
+        desc.textContent = d.description;
+        btn.appendChild(desc);
+      }
+      btn.onclick = function() { pickMenuDish(d, btn); };
+      dishesEl.appendChild(btn);
+    });
+  } catch(e) {
+    status.textContent = 'Something went wrong reading the menu. Please try again.';
+  }
+}
+
+function pickMenuDish(dish, btn) {
+  document.getElementById('resto-dish-text').value = dish.name + (dish.description ? ' — ' + dish.description : '');
+  document.querySelectorAll('.resto-menu-dish').forEach(function(b) { b.classList.toggle('selected', b === btn); });
+  document.getElementById('resto-dish-section').style.display = 'block';
+  document.getElementById('resto-dish-text').scrollIntoView({ behavior: 'smooth', block: 'center' });
+}
+
+// Pairing without a wine list: general sommelier pairings for the dish
+async function submitGeneralPairing(dish) {
+  triggerHaptic();
+  var btn = document.getElementById('resto-submit');
+  var loading = document.getElementById('resto-loading');
+  var results = document.getElementById('resto-results');
+  btn.disabled = true;
+  loading.classList.add('visible');
+  results.classList.remove('visible'); results.innerHTML = '';
+  try {
+    var r = await authedFetch('https://chateau-gustav-app.vercel.app/api/pair', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        mode: 'food',
+        inputs: { protein: dish, cut: '', sauce: '', side: '', spice: 0, budget: '' },
+        preferences: getPreferences() || null
+      })
+    });
+    if (!r.ok) throw new Error('failed');
+    renderPairingInRestaurant(await r.json(), dish);
+  } catch(e) {
+    results.innerHTML = '<div style="padding:20px;text-align:center;color:var(--rouge);font-size:0.9rem;">Something went wrong. Please try again.</div>';
+    results.classList.add('visible');
+  } finally {
+    btn.disabled = false;
+    loading.classList.remove('visible');
+  }
+}
+
+function renderPairingInRestaurant(data, dish) {
+  var results = document.getElementById('resto-results');
+  var pairings = (data && data.pairings) || [];
+  if (!pairings.length) {
+    results.innerHTML = '<div style="padding:20px;text-align:center;color:var(--dim);font-size:0.9rem;">We couldn\'t find pairings for that dish. Try describing it differently.</div>';
+    results.classList.add('visible');
+    return;
+  }
+  var html = '<div style="padding:0 16px;">';
+  if (data.dishSummary) {
+    html += '<div class="resto-wines-read">' + restoEsc(data.dishSummary) + '</div>';
+  }
+  pairings.forEach(function(p, i) {
+    var attrs = (p.attributes || []).map(function(a) {
+      return '<span class="pill' + (i === 0 ? ' gold' : '') + '">' + restoEsc(a) + '</span>';
+    }).join('');
+    html += '<div class="resto-rec-card' + (i === 0 ? ' top' : '') + '">' +
+      '<div class="resto-rec-header">' +
+        '<div class="resto-rec-name">' + restoEsc(p.wine) + '</div>' +
+        '<div class="resto-rec-meta">' +
+          (p.score != null ? '<div class="resto-rec-score">' + restoEsc(p.score) + '% match</div>' : '') +
+        '</div>' +
+      '</div>' +
+      '<div class="resto-rec-body">' +
+        (p.region ? '<div class="resto-rec-type">' + restoEsc(p.region) + '</div>' : '') +
+        '<div class="resto-rec-why">' + restoEsc(p.why) + '</div>' +
+        (p.budgetNote ? '<div class="resto-rec-why" style="margin-top:6px;">' + restoEsc(p.budgetNote) + '</div>' : '') +
+        (attrs ? '<div class="attr-pills">' + attrs + '</div>' : '') +
+      '</div></div>';
+  });
+  if (data.sommelierNote) {
+    html += '<div class="sommelier-note"><div class="sommelier-title">✦ Sommelier\'s note</div><div class="sommelier-text">' + restoEsc(data.sommelierNote) + '</div></div>';
+  }
+  html += '<button class="scan-again-btn" onclick="resetRestaurant()" style="margin-top:8px;">Start over</button>';
+  html += '</div>';
+  results.innerHTML = html;
+  results.classList.add('visible');
+  setTimeout(function() { results.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 80);
+}
+
+// ── PRIVATE TASTING BOOKING ───────────────────────────────────────
+function prefillBooking() {
+  var u = getAuthUser();
+  if (!u) return;
+  var nameEl = document.getElementById('booking-name');
+  var emailEl = document.getElementById('booking-email');
+  if (!nameEl.value && (u.displayName || u.name)) nameEl.value = u.displayName || u.name;
+  if (!emailEl.value && u.email) emailEl.value = u.email;
+}
+
+document.addEventListener('DOMContentLoaded', prefillBooking);
+
+async function submitBooking() {
+  var status = document.getElementById('booking-status');
+  var btn = document.getElementById('booking-submit');
+  var body = {
+    name: document.getElementById('booking-name').value.trim(),
+    email: document.getElementById('booking-email').value.trim(),
+    phone: document.getElementById('booking-phone').value.trim(),
+    city: document.getElementById('booking-city').value,
+    preferredDate: document.getElementById('booking-date').value.trim(),
+    groupSize: parseInt(document.getElementById('booking-group').value, 10) || 1,
+    note: document.getElementById('booking-note').value.trim()
+  };
+  function fail(msg) {
+    status.className = 'resto-booking-status error';
+    status.textContent = msg;
+    status.style.display = 'block';
+  }
+  if (!body.name) return fail('Please add your name.');
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(body.email)) return fail('Please add a valid email address.');
+
+  triggerHaptic();
+  btn.disabled = true;
+  btn.textContent = 'Sending…';
+  try {
+    var r = await authedFetch('https://chateau-gustav-app.vercel.app/api/booking', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body)
+    });
+    var data = await r.json().catch(function() { return {}; });
+    if (!r.ok) return fail(data.error || "We couldn't send your request. Please try again.");
+    status.className = 'resto-booking-status success';
+    status.textContent = "Thanks! We've received your request and will be in touch soon.";
+    status.style.display = 'block';
+    btn.style.display = 'none';
+  } catch(e) {
+    fail('Something went wrong. Please check your connection and try again.');
+  } finally {
+    btn.disabled = false;
+    btn.textContent = 'Request a tasting →';
+  }
+}
+
 function triggerRestoCamera() {
   captureNativeCamera(function(base64, mediaType) {
     handleRestoImage(base64, mediaType);
@@ -5312,7 +5666,13 @@ function updateRestoForm() {
 updateRestoForm();
 
 async function submitRestaurant() {
-  if (!restoImageData) return;
+  if (!restoImageData) {
+    // No wine list photo: pair the dish with wines in general
+    var dishOnly = (document.getElementById('resto-dish-text').value || '').trim() ||
+      [document.getElementById('resto-protein').value, document.getElementById('resto-cut').value].filter(Boolean).join(' — ');
+    if (!dishOnly) { document.getElementById('resto-dish-text').focus(); return; }
+    return submitGeneralPairing(dishOnly);
+  }
   var freeText = (document.getElementById('resto-dish-text').value || '').trim();
   var protein = document.getElementById('resto-protein').value;
   var cut = document.getElementById('resto-cut').value;
@@ -5391,6 +5751,14 @@ function renderRestoResults(data, dish) {
 
 function resetRestaurant() {
   restoImageData = null; restoMediaType = null;
+  menuImageData = null; menuMediaType = null;
+  var menuPreview = document.getElementById('menu-preview');
+  menuPreview.src = ''; menuPreview.classList.remove('visible');
+  document.getElementById('menu-placeholder').style.display = '';
+  document.getElementById('menu-retake').classList.remove('visible');
+  document.getElementById('menu-camera-area').classList.remove('has-photo');
+  document.getElementById('menu-status').style.display = 'none';
+  document.getElementById('menu-dishes').innerHTML = '';
   var preview = document.getElementById('resto-preview');
   preview.src = ''; preview.classList.remove('visible');
   document.getElementById('resto-placeholder').style.display = '';
