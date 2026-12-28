@@ -5435,10 +5435,10 @@ async function readFoodMenu() {
   status.textContent = 'Reading the menu…';
   dishesEl.innerHTML = '';
   try {
-    var r = await fetch('https://chateau-gustav-app.vercel.app/api/menu', {
+    var r = await fetch('https://chateau-gustav-app.vercel.app/api/restaurant', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ imageData: menuImageData, mediaType: menuMediaType })
+      body: JSON.stringify({ action: 'menu', imageData: menuImageData, mediaType: menuMediaType })
     });
     if (!r.ok) throw new Error('failed');
     var data = await r.json();
@@ -5582,10 +5582,10 @@ async function submitBooking() {
   btn.disabled = true;
   btn.textContent = 'Sending…';
   try {
-    var r = await authedFetch('https://chateau-gustav-app.vercel.app/api/booking', {
+    var r = await authedFetch('https://chateau-gustav-app.vercel.app/api/restaurant', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(body)
+      body: JSON.stringify(Object.assign({ action: 'booking' }, body))
     });
     var data = await r.json().catch(function() { return {}; });
     if (!r.ok) return fail(data.error || "We couldn't send your request. Please try again.");
