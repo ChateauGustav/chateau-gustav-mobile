@@ -3407,6 +3407,14 @@ input, textarea, select { font-size: 16px !important; }
         </div>
         <div class="hub-row-chev">›</div>
       </div>
+      <div class="hub-row" onclick="openBookingSubpanel()">
+        <div class="hub-row-icon">🥂</div>
+        <div class="hub-row-text">
+          <div class="hub-row-label">Book a Private Tasting</div>
+          <div class="hub-row-sub">Request a tasting in Dallas, Austin, or Houston</div>
+        </div>
+        <div class="hub-row-chev">›</div>
+      </div>
     </div>
 
     <div class="hub-section">
@@ -3683,7 +3691,27 @@ input, textarea, select { font-size: 16px !important; }
       </div>
     </div>
 
-    <div class="profile-section" id="settings-booking-section">
+    <div class="profile-section">
+      <div class="profile-section-label">About this device</div>
+      <div class="settings-row" style="border-top:none;">
+        <div class="settings-row-text">
+          <div class="settings-row-label">App version</div>
+          <div class="settings-row-sub">Château Gustav for iOS</div>
+        </div>
+        <div style="font-size:0.82rem;color:var(--dim);">1.0</div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- ── BOOKING SUB-PANEL ── -->
+  <div id="booking-subpanel" class="prefs-subpanel">
+    <div class="profile-top">
+      <button class="profile-back" onclick="closeBookingSubpanel()" aria-label="Back to menu" style="font-size:0.82rem;letter-spacing:0.04em;">‹ Back</button>
+      <div class="profile-title">Private tasting</div>
+      <div style="width:60px"></div>
+    </div>
+    <div class="profile-section" id="booking-section">
       <div class="profile-section-label">Book a private tasting</div>
       <div class="settings-row" style="border-top:none;display:block;">
         <div class="settings-row-sub" style="margin-bottom:12px;">Tell us where you'd like to taste and we'll reach out to plan it. No payment in the app.</div>
@@ -3706,17 +3734,6 @@ input, textarea, select { font-size: 16px !important; }
 
           <div id="booking-status" class="resto-booking-status" style="display:none;"></div>
           <button class="cta-btn" id="booking-submit" onclick="submitBooking()">Request a tasting →</button>
-      </div>
-    </div>
-
-    <div class="profile-section">
-      <div class="profile-section-label">About this device</div>
-      <div class="settings-row" style="border-top:none;">
-        <div class="settings-row-text">
-          <div class="settings-row-label">App version</div>
-          <div class="settings-row-sub">Château Gustav for iOS</div>
-        </div>
-        <div style="font-size:0.82rem;color:var(--dim);">1.0</div>
       </div>
     </div>
 
@@ -3873,6 +3890,9 @@ function closeProfile() {
   if (document.getElementById('menus-subpanel').classList.contains('open')) {
     closeMenusSubpanel(); return;
   }
+  if (document.getElementById('booking-subpanel').classList.contains('open')) {
+    closeBookingSubpanel(); return;
+  }
   if (document.getElementById('settings-subpanel').classList.contains('open')) {
     closeSettingsSubpanel(); return;
   }
@@ -3882,6 +3902,7 @@ function closeProfile() {
   document.getElementById('saved-subpanel').classList.remove('open');
   document.getElementById('menus-subpanel').classList.remove('open');
   document.getElementById('settings-subpanel').classList.remove('open');
+  document.getElementById('booking-subpanel').classList.remove('open');
   document.getElementById('hub-about').style.display = 'none';
   document.body.style.overflow = '';
 }
@@ -4912,6 +4933,20 @@ function closeScannedWines() {
   document.getElementById('scanned-subpanel').classList.remove('open');
   // Block the hub briefly so the slide-out animation doesn't
   // let a tap bleed through to the hub's own close button
+  var hub = document.getElementById('profile-hub');
+  if (hub) {
+    hub.style.pointerEvents = 'none';
+    setTimeout(function() { hub.style.pointerEvents = ''; }, 400);
+  }
+}
+
+// ── PRIVATE TASTING BOOKING SUB-PANEL ─────────────────────────────
+function openBookingSubpanel() {
+  prefillBooking();
+  document.getElementById('booking-subpanel').classList.add('open');
+}
+function closeBookingSubpanel() {
+  document.getElementById('booking-subpanel').classList.remove('open');
   var hub = document.getElementById('profile-hub');
   if (hub) {
     hub.style.pointerEvents = 'none';
