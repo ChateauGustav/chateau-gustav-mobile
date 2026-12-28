@@ -3156,34 +3156,6 @@ input, textarea, select { font-size: 16px !important; }
 
       <div class="loading-state" id="resto-loading"><div class="loading-text">Reading…</div></div>
       <div class="scan-results" id="resto-results"></div>
-
-      <!-- ── PRIVATE TASTING BOOKING ── -->
-      <div style="padding:8px 16px 24px;">
-        <div class="resto-booking-card">
-          <div class="resto-booking-title">Book a private tasting</div>
-          <div class="resto-booking-sub">Tell us where you'd like to taste and we'll reach out to plan it. No payment in the app.</div>
-
-          <div class="resto-booking-field"><label for="booking-name">Name</label>
-            <input id="booking-name" type="text" autocomplete="name" maxlength="100" /></div>
-          <div class="resto-booking-field"><label for="booking-email">Email</label>
-            <input id="booking-email" type="email" autocomplete="email" maxlength="200" /></div>
-          <div class="resto-booking-field"><label for="booking-phone">Phone (optional)</label>
-            <input id="booking-phone" type="tel" autocomplete="tel" maxlength="40" /></div>
-          <div class="resto-booking-field"><label for="booking-city">City</label>
-            <select id="booking-city">
-              <option>Dallas</option><option>Austin</option><option>Houston</option><option>Other</option>
-            </select></div>
-          <div class="resto-booking-field"><label for="booking-date">Preferred date (optional)</label>
-            <input id="booking-date" type="text" maxlength="60" placeholder="e.g. Sat, Jan 17 evening" /></div>
-          <div class="resto-booking-field"><label for="booking-group">Group size</label>
-            <input id="booking-group" type="number" min="1" max="20" value="2" /></div>
-          <div class="resto-booking-field"><label for="booking-note">Anything we should know?</label>
-            <textarea id="booking-note" rows="3" maxlength="1000" placeholder="Occasion, favorite styles, dietary needs…"></textarea></div>
-
-          <div id="booking-status" class="resto-booking-status" style="display:none;"></div>
-          <button class="cta-btn" id="booking-submit" onclick="submitBooking()">Request a tasting →</button>
-        </div>
-      </div>
     </div>
 
     <!-- ── MULTI-COURSE MODE ── -->
@@ -3708,6 +3680,32 @@ input, textarea, select { font-size: 16px !important; }
           <div class="settings-row-sub">Sign in to back up your scans and sync across devices</div>
         </div>
         <button class="ob-login-btn ob-login-social" style="width:auto;padding:8px 16px;font-size:0.82rem;" onclick="showSignInFromSettings()">Sign in</button>
+      </div>
+    </div>
+
+    <div class="profile-section" id="settings-booking-section">
+      <div class="profile-section-label">Book a private tasting</div>
+      <div class="settings-row" style="border-top:none;display:block;">
+        <div class="settings-row-sub" style="margin-bottom:12px;">Tell us where you'd like to taste and we'll reach out to plan it. No payment in the app.</div>
+        <div class="resto-booking-field"><label for="booking-name">Name</label>
+            <input id="booking-name" type="text" autocomplete="name" maxlength="100" /></div>
+          <div class="resto-booking-field"><label for="booking-email">Email</label>
+            <input id="booking-email" type="email" autocomplete="email" maxlength="200" /></div>
+          <div class="resto-booking-field"><label for="booking-phone">Phone (optional)</label>
+            <input id="booking-phone" type="tel" autocomplete="tel" maxlength="40" /></div>
+          <div class="resto-booking-field"><label for="booking-city">City</label>
+            <select id="booking-city">
+              <option>Dallas</option><option>Austin</option><option>Houston</option><option>Other</option>
+            </select></div>
+          <div class="resto-booking-field"><label for="booking-date">Preferred date (optional)</label>
+            <input id="booking-date" type="text" maxlength="60" placeholder="e.g. Sat, Jan 17 evening" /></div>
+          <div class="resto-booking-field"><label for="booking-group">Group size</label>
+            <input id="booking-group" type="number" min="1" max="20" value="2" /></div>
+          <div class="resto-booking-field"><label for="booking-note">Anything we should know?</label>
+            <textarea id="booking-note" rows="3" maxlength="1000" placeholder="Occasion, favorite styles, dietary needs…"></textarea></div>
+
+          <div id="booking-status" class="resto-booking-status" style="display:none;"></div>
+          <button class="cta-btn" id="booking-submit" onclick="submitBooking()">Request a tasting →</button>
       </div>
     </div>
 
